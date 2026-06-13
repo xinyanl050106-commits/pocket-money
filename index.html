@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#667eea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>我的零花钱记账本</title>
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjogIuW8gOWPkeaKgOacr+Wwj+WohuWciCIsICJzaG9ydF9uYW1lIjogIuWwj+WohiIsICJzdGFydF91cmwiOiAiLiIsICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAiYmFja2dyb3VuZF9jb2xvciI6ICIjNjY3ZWVhIiwgInRoZW1lX2NvbG9yIjogIiM2NjdlZWEifQ==">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 80px;
+            overscroll-behavior-y: none;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #fff;
+            font-size: 24px;
+            margin-bottom: 16px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* 余额卡片 */
+        .balance-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 22px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 16px;
+        }
+        .balance-label {
+            color: #888;
+            font-size: 15px;
+            margin-bottom: 6px;
+        }
+        .balance-amount {
+            font-size: 48px;
+            font-weight: bold;
+            color: #27ae60;
+            line-height: 1;
+        }
+        .balance-amount.negative { color: #e74c3c; }
+        .quick-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #eee;
+        }
+        .stat-item { text-align: center; }
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .stat-value.income { color: #27ae60; }
+        .stat-value.expense { color: #e74c3c; }
+        .stat-label {
+            font-size: 12px;
+            color: #999;
+            margin-top: 3px;
+        }
+
+        /* 储蓄目标 */
+        .goal-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 18px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 16px;
+        }
+        .goal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .goal-title {
+            font-size: 17px;
+            font-weight: bold;
+            color: #333;
+        }
+        .goal-edit-btn {
+            background: #f0f0f0;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            cursor: pointer;
+            color: #666;
+        }
+        .goal-edit-btn:active { background: #e0e0e0; }
+        .goal-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #666;
+        }
+        .goal-progress-bg {
+            background: #eee;
+            border-radius: 10px;
+            height: 22px;
+            overflow: hidden;
+        }
+        .goal-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: bold;
+            min-width: 40px;
+        }
+        .goal-complete {
+            text-align: center;
+            color: #27ae60;
+            font-size: 15px;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        /* 记账表单 */
+        .form-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 18px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 16px;
+        }
+        .form-title {
+            font-size: 17px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        .type-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .type-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 14px;
+            background: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+        .type-btn.income { color: #27ae60; border-color: #27ae60; }
+        .type-btn.income.active { background: #27ae60; color: #fff; }
+        .type-btn.expense { color: #e74c3c; border-color: #e74c3c; }
+        .type-btn.expense.active { background: #e74c3c; color: #fff; }
+        .form-row { margin-bottom: 12px; }
+        .form-row label {
+            display: block;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .form-row input, .form-row select {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+            -webkit-appearance: none;
+        }
+        .form-row input:focus, .form-row select:focus { border-color: #667eea; }
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .submit-btn:active {
+            transform: scale(0.98);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        /* 分类标签 */
+        .category-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .category-tag {
+            padding: 8px 14px;
+            border-radius: 20px;
+            border: 2px solid #eee;
+            background: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .category-tag:active { transform: scale(0.95); }
+        .category-tag.active {
+            background: #667eea;
+            color: #fff;
+            border-color: #667eea;
+        }
+
+        /* 记录列表 */
+        .records-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 18px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 16px;
+        }
+        .records-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .records-title {
+            font-size: 17px;
+            font-weight: bold;
+            color: #333;
+        }
+        .clear-btn {
+            background: #ffebee;
+            color: #e74c3c;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .record-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .record-item:last-child { border-bottom: none; }
+        .record-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .record-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        .record-icon.income { background: #e8f5e9; }
+        .record-icon.expense { background: #ffebee; }
+        .record-info { display: flex; flex-direction: column; }
+        .record-category {
+            font-size: 15px;
+            font-weight: bold;
+            color: #333;
+        }
+        .record-note {
+            font-size: 12px;
+            color: #999;
+            margin-top: 2px;
+        }
+        .record-date {
+            font-size: 11px;
+            color: #bbb;
+        }
+        .record-right { text-align: right; }
+        .record-amount {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .record-amount.income { color: #27ae60; }
+        .record-amount.expense { color: #e74c3c; }
+        .record-delete {
+            font-size: 12px;
+            color: #ccc;
+            cursor: pointer;
+            margin-top: 3px;
+        }
+        .record-delete:active { color: #e74c3c; }
+        .empty-state {
+            text-align: center;
+            padding: 35px;
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        /* 图表 */
+        .chart-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 18px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 16px;
+        }
+        .chart-title {
+            font-size: 17px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        .chart-container {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .chart-legend { flex: 1; }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 9px;
+            font-size: 13px;
+        }
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+        .legend-text {
+            flex: 1;
+            color: #555;
+        }
+        .legend-value {
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* 弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 20px;
+            padding: 22px;
+            width: 100%;
+            max-width: 380px;
+            animation: modalIn 0.3s ease;
+        }
+        @keyframes modalIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .modal-title {
+            font-size: 19px;
+            font-weight: bold;
+            margin-bottom: 18px;
+            color: #333;
+        }
+        .modal-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 18px;
+        }
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .modal-btn.cancel {
+            background: #f0f0f0;
+            color: #666;
+        }
+        .modal-btn.confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+
+        /* 提示 */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #333;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            z-index: 200;
+            transition: transform 0.3s ease;
+            opacity: 0;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* 底部固定记账按钮 */
+        .fab {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            font-size: 28px;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+            cursor: pointer;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .fab:active { transform: scale(0.95); }
+
+        /* 引导安装 */
+        .install-banner {
+            background: #fff;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            display: none;
+            align-items: center;
+            gap: 12px;
+        }
+        .install-banner.show { display: flex; }
+        .install-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .install-text { flex: 1; }
+        .install-title {
+            font-size: 15px;
+            font-weight: bold;
+            color: #333;
+        }
+        .install-desc {
+            font-size: 12px;
+            color: #999;
+            margin-top: 2px;
+        }
+        .install-btn {
+            background: #667eea;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .install-close {
+            font-size: 20px;
+            color: #ccc;
+            cursor: pointer;
+            padding: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💰 我的零花钱记账本</h1>
+
+        <!-- 安装引导 -->
+        <div class="install-banner" id="installBanner">
+            <div class="install-icon">💰</div>
+            <div class="install-text">
+                <div class="install-title">添加到主屏幕</div>
+                <div class="install-desc">像 App 一样使用，更方便</div>
+            </div>
+            <button class="install-btn" onclick="showInstallGuide()">怎么加</button>
+            <span class="install-close" onclick="dismissInstall()">×</span>
+        </div>
+
+        <!-- 余额卡片 -->
+        <div class="balance-card">
+            <div class="balance-label">当前余额</div>
+            <div class="balance-amount" id="balanceAmount">¥0.00</div>
+            <div class="quick-stats">
+                <div class="stat-item">
+                    <div class="stat-value income" id="totalIncome">+¥0</div>
+                    <div class="stat-label">总收入</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value expense" id="totalExpense">-¥0</div>
+                    <div class="stat-label">总支出</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 储蓄目标 -->
+        <div class="goal-card">
+            <div class="goal-header">
+                <div class="goal-title">🎯 储蓄目标</div>
+                <button class="goal-edit-btn" onclick="openGoalModal()">修改目标</button>
+            </div>
+            <div id="goalContent">
+                <div class="goal-info">
+                    <span id="goalName">还没有设置目标哦</span>
+                    <span id="goalNumbers"></span>
+                </div>
+                <div class="goal-progress-bg">
+                    <div class="goal-progress-fill" id="goalProgress" style="width: 0%">0%</div>
+                </div>
+                <div class="goal-complete" id="goalComplete" style="display:none">🎉 目标达成！</div>
+            </div>
+        </div>
+
+        <!-- 记账表单 -->
+        <div class="form-card" id="formCard">
+            <div class="form-title">✏️ 记一笔</div>
+            <div class="type-selector">
+                <button class="type-btn income active" onclick="setType('income')">💵 收入</button>
+                <button class="type-btn expense" onclick="setType('expense')">💸 支出</button>
+            </div>
+            <div class="form-row">
+                <label>金额（元）</label>
+                <input type="number" id="amount" placeholder="输入金额，比如 10" step="0.01" min="0" inputmode="decimal">
+            </div>
+            <div class="form-row">
+                <label>分类</label>
+                <div class="category-tags" id="categoryTags"></div>
+            </div>
+            <div class="form-row">
+                <label>备注（可选）</label>
+                <input type="text" id="note" placeholder="写点什么..." maxlength="20">
+            </div>
+            <button class="submit-btn" onclick="addRecord()">✅ 确认记账</button>
+        </div>
+
+        <!-- 统计图表 -->
+        <div class="chart-card">
+            <div class="chart-title">📊 支出统计</div>
+            <div class="chart-container" id="chartContainer">
+                <div class="empty-state" style="width:100%;padding:20px">还没有支出记录</div>
+            </div>
+        </div>
+
+        <!-- 记录列表 -->
+        <div class="records-card">
+            <div class="records-header">
+                <div class="records-title">📋 收支明细</div>
+                <button class="clear-btn" onclick="clearAll()">清空全部</button>
+            </div>
+            <div id="recordsList">
+                <div class="empty-state">还没有记账记录，快去记一笔吧！</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 目标设置弹窗 -->
+    <div class="modal-overlay" id="goalModal">
+        <div class="modal">
+            <div class="modal-title">🎯 设置储蓄目标</div>
+            <div class="form-row">
+                <label>目标名称（想买什么）</label>
+                <input type="text" id="goalNameInput" placeholder="比如：乐高积木、游戏机...">
+            </div>
+            <div class="form-row">
+                <label>目标金额（元）</label>
+                <input type="number" id="goalAmountInput" placeholder="输入金额" step="0.01" min="0" inputmode="decimal">
+            </div>
+            <div class="modal-btns">
+                <button class="modal-btn cancel" onclick="closeGoalModal()">取消</button>
+                <button class="modal-btn confirm" onclick="saveGoal()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 安装引导弹窗 -->
+    <div class="modal-overlay" id="installModal">
+        <div class="modal">
+            <div class="modal-title">📱 添加到主屏幕</div>
+            <div style="font-size:14px;color:#666;line-height:1.8">
+                <p><b>Chrome 浏览器：</b></p>
+                <p>1. 点击右上角 ⋮ 菜单</p>
+                <p>2. 选择「添加到主屏幕」</p>
+                <p>3. 点击「添加」</p>
+                <br>
+                <p><b>其他浏览器：</b></p>
+                <p>在菜单里找「添加到主屏幕」或「创建快捷方式」</p>
+            </div>
+            <div class="modal-btns">
+                <button class="modal-btn confirm" onclick="closeInstallModal()">知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示 -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ==================== 数据存储 ====================
+        const STORAGE_KEY = 'pocketMoney_v2';
+
+        let data = {
+            records: [],
+            goal: { name: '', target: 0 }
+        };
+
+        let currentType = 'income';
+        let selectedCategory = '';
+
+        const incomeCategories = [
+            { name: '零花钱', icon: '🧧' },
+            { name: '奖励', icon: '🏆' },
+            { name: '压岁钱', icon: '🎊' },
+            { name: '其他', icon: '💎' }
+        ];
+
+        const expenseCategories = [
+            { name: '零食', icon: '🍭' },
+            { name: '文具', icon: '✏️' },
+            { name: '玩具', icon: '🧸' },
+            { name: '卡片', icon: '🃏' },
+            { name: '书籍', icon: '📚' },
+            { name: '其他', icon: '🛍️' }
+        ];
+
+        const categoryColors = {
+            '零食': '#FF6B6B', '文具': '#4ECDC4', '玩具': '#45B7D1', 
+            '卡片': '#96CEB4', '书籍': '#FFEAA7', '其他支出': '#DDA0DD',
+            '零花钱': '#27ae60', '奖励': '#f39c12', '压岁钱': '#e74c3c', '其他收入': '#9b59b6'
+        };
+
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    data = JSON.parse(saved);
+                } catch(e) {}
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        // ==================== 安装引导 ====================
+        function checkInstall() {
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+            const dismissed = localStorage.getItem('installDismissed');
+            if (!isStandalone && !dismissed) {
+                document.getElementById('installBanner').classList.add('show');
+            }
+        }
+
+        function dismissInstall() {
+            localStorage.setItem('installDismissed', '1');
+            document.getElementById('installBanner').classList.remove('show');
+        }
+
+        function showInstallGuide() {
+            document.getElementById('installModal').classList.add('show');
+        }
+
+        function closeInstallModal() {
+            document.getElementById('installModal').classList.remove('show');
+        }
+
+        // ==================== 界面渲染 ====================
+        function renderBalance() {
+            const income = data.records.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+            const expense = data.records.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+            const balance = income - expense;
+
+            document.getElementById('balanceAmount').textContent = '¥' + balance.toFixed(2);
+            document.getElementById('balanceAmount').className = 'balance-amount' + (balance < 0 ? ' negative' : '');
+            document.getElementById('totalIncome').textContent = '+¥' + income.toFixed(2);
+            document.getElementById('totalExpense').textContent = '-¥' + expense.toFixed(2);
+
+            renderGoal(balance);
+        }
+
+        function renderGoal(balance) {
+            const goal = data.goal;
+            const nameEl = document.getElementById('goalName');
+            const numEl = document.getElementById('goalNumbers');
+            const progressEl = document.getElementById('goalProgress');
+            const completeEl = document.getElementById('goalComplete');
+
+            if (!goal.name || goal.target <= 0) {
+                nameEl.textContent = '还没有设置目标哦，点击右上角设置吧！';
+                numEl.textContent = '';
+                progressEl.style.width = '0%';
+                progressEl.textContent = '';
+                completeEl.style.display = 'none';
+                return;
+            }
+
+            nameEl.textContent = goal.name;
+            const pct = Math.min(100, Math.max(0, (balance / goal.target) * 100));
+            numEl.textContent = `¥${balance.toFixed(2)} / ¥${goal.target.toFixed(2)}`;
+            progressEl.style.width = pct + '%';
+            progressEl.textContent = Math.round(pct) + '%';
+
+            if (balance >= goal.target) {
+                completeEl.style.display = 'block';
+            } else {
+                completeEl.style.display = 'none';
+            }
+        }
+
+        function renderCategories() {
+            const container = document.getElementById('categoryTags');
+            const categories = currentType === 'income' ? incomeCategories : expenseCategories;
+
+            container.innerHTML = categories.map((c, i) => 
+                `<button class="category-tag ${i === 0 ? 'active' : ''}" onclick="selectCategory(this, '${c.name}')">${c.icon} ${c.name}</button>`
+            ).join('');
+
+            selectedCategory = categories[0].name;
+        }
+
+        function renderRecords() {
+            const list = document.getElementById('recordsList');
+            const sorted = [...data.records].sort((a, b) => b.time - a.time);
+
+            if (sorted.length === 0) {
+                list.innerHTML = '<div class="empty-state">还没有记账记录，快去记一笔吧！</div>';
+                return;
+            }
+
+            list.innerHTML = sorted.map(r => {
+                const catList = r.type === 'income' ? incomeCategories : expenseCategories;
+                const cat = catList.find(c => c.name === r.category) || { icon: '📝' };
+                const date = new Date(r.time);
+                const dateStr = `${date.getMonth()+1}月${date.getDate()}日 ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+
+                return `
+                    <div class="record-item">
+                        <div class="record-left">
+                            <div class="record-icon ${r.type}">${cat.icon}</div>
+                            <div class="record-info">
+                                <div class="record-category">${r.category}</div>
+                                <div class="record-note">${r.note || '无备注'}</div>
+                                <div class="record-date">${dateStr}</div>
+                            </div>
+                        </div>
+                        <div class="record-right">
+                            <div class="record-amount ${r.type}">${r.type === 'income' ? '+' : '-'}¥${r.amount.toFixed(2)}</div>
+                            <div class="record-delete" onclick="deleteRecord('${r.id}')">删除</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderChart() {
+            const expenses = data.records.filter(r => r.type === 'expense');
+            const container = document.getElementById('chartContainer');
+
+            if (expenses.length === 0) {
+                container.innerHTML = '<div class="empty-state" style="width:100%;padding:20px">还没有支出记录</div>';
+                return;
+            }
+
+            const summary = {};
+            expenses.forEach(r => {
+                summary[r.category] = (summary[r.category] || 0) + r.amount;
+            });
+
+            const total = Object.values(summary).reduce((a, b) => a + b, 0);
+            const items = Object.entries(summary).sort((a, b) => b[1] - a[1]);
+
+            const size = 130;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const cx = size / 2, cy = size / 2, radius = size / 2 - 5;
+
+            let startAngle = -Math.PI / 2;
+            items.forEach(([cat, amount]) => {
+                const angle = (amount / total) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, radius, startAngle, startAngle + angle);
+                ctx.closePath();
+                ctx.fillStyle = categoryColors[cat] || '#999';
+                ctx.fill();
+                startAngle += angle;
+            });
+
+            const legendHtml = items.map(([cat, amount]) => {
+                const pct = ((amount / total) * 100).toFixed(1);
+                const color = categoryColors[cat] || '#999';
+                return `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background:${color}"></div>
+                        <div class="legend-text">${cat}</div>
+                        <div class="legend-value">${pct}%</div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = '';
+            container.appendChild(canvas);
+            const legendDiv = document.createElement('div');
+            legendDiv.className = 'chart-legend';
+            legendDiv.innerHTML = legendHtml;
+            container.appendChild(legendDiv);
+        }
+
+        // ==================== 交互 ====================
+        function setType(type) {
+            currentType = type;
+            document.querySelectorAll('.type-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.type-btn.${type}`).classList.add('active');
+            renderCategories();
+        }
+
+        function selectCategory(el, name) {
+            document.querySelectorAll('.category-tag').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            selectedCategory = name;
+        }
+
+        function addRecord() {
+            const amount = parseFloat(document.getElementById('amount').value);
+            const note = document.getElementById('note').value.trim();
+
+            if (!amount || amount <= 0) {
+                showToast('请输入正确的金额！');
+                return;
+            }
+
+            const record = {
+                id: Date.now().toString(),
+                type: currentType,
+                amount: amount,
+                category: selectedCategory,
+                note: note,
+                time: Date.now()
+            };
+
+            data.records.push(record);
+            saveData();
+
+            document.getElementById('amount').value = '';
+            document.getElementById('note').value = '';
+
+            renderBalance();
+            renderRecords();
+            renderChart();
+
+            showToast(currentType === 'income' ? '收入记好啦！' : '支出记好啦！');
+        }
+
+        function deleteRecord(id) {
+            data.records = data.records.filter(r => r.id !== id);
+            saveData();
+            renderBalance();
+            renderRecords();
+            renderChart();
+            showToast('已删除');
+        }
+
+        function clearAll() {
+            if (!confirm('确定要清空所有记录吗？余额和目标不会变。')) return;
+            data.records = [];
+            saveData();
+            renderBalance();
+            renderRecords();
+            renderChart();
+            showToast('已清空全部记录');
+        }
+
+        // ==================== 目标弹窗 ====================
+        function openGoalModal() {
+            document.getElementById('goalNameInput').value = data.goal.name || '';
+            document.getElementById('goalAmountInput').value = data.goal.target || '';
+            document.getElementById('goalModal').classList.add('show');
+        }
+
+        function closeGoalModal() {
+            document.getElementById('goalModal').classList.remove('show');
+        }
+
+        function saveGoal() {
+            const name = document.getElementById('goalNameInput').value.trim();
+            const target = parseFloat(document.getElementById('goalAmountInput').value);
+
+            if (!name || !target || target <= 0) {
+                showToast('请填写完整的目标信息');
+                return;
+            }
+
+            data.goal = { name, target };
+            saveData();
+            closeGoalModal();
+
+            const income = data.records.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+            const expense = data.records.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+            renderGoal(income - expense);
+            showToast('目标设置成功！加油存钱！');
+        }
+
+        // ==================== 提示 ====================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // ==================== 初始化 ====================
+        loadData();
+        checkInstall();
+        renderBalance();
+        renderCategories();
+        renderRecords();
+        renderChart();
+
+        document.getElementById('amount').addEventListener('keypress', e => {
+            if (e.key === 'Enter') addRecord();
+        });
+        document.getElementById('note').addEventListener('keypress', e => {
+            if (e.key === 'Enter') addRecord();
+        });
+
+        // 点击遮罩关闭弹窗
+        document.getElementById('goalModal').addEventListener('click', e => {
+            if (e.target === e.currentTarget) closeGoalModal();
+        });
+        document.getElementById('installModal').addEventListener('click', e => {
+            if (e.target === e.currentTarget) closeInstallModal();
+        });
+    </script>
+</body>
+</html>
